@@ -87,7 +87,7 @@ import type {SvgProps} from 'react-native-svg';
 import type {SetRequired, TupleToUnion, ValueOf} from 'type-fest';
 
 /* eslint-disable max-lines */
-import {findFocusedRoute} from '@react-navigation/native';
+import {findFocusedRoute, StackActions} from '@react-navigation/native';
 import {Str} from 'expensify-common';
 import {deepEqual} from 'fast-equals';
 import lodashEscape from 'lodash/escape';
@@ -12732,13 +12732,39 @@ function navigateToLinkedReportAction(
         const topmostRHP = rootState?.routes.findLast((route) => route.name === NAVIGATORS.RIGHT_MODAL_NAVIGATOR);
         const rhpState = topmostRHP?.state;
         const rhpIndex = rhpState?.index ?? (rhpState?.routes.length ? rhpState.routes.length - 1 : -1);
-        const routeBelow = rhpIndex > 0 ? rhpState?.routes.at(rhpIndex - 1) : undefined;
-        const routeBelowParams = routeBelow?.params as {reportID?: string} | undefined;
+        const {reportID, parentReportID} = ancestor.report;
+        const {reportActionID} = ancestor.reportAction;
+        if (rhpState && rhpIndex > 0) {
+            let displayedReportID: string | undefined;
+            for (let index = rhpIndex - 1; index >= 0; index--) {
+                const route = rhpState.routes.at(index);
+                const params = route?.params as {reportID?: string} | undefined;
+                const isExactMatch = params?.reportID === reportID;
+                // Back can return to any screen directly below that owns the comment. A deeper jump should only unwind report screens.
+                if (route?.name !== SCREENS.RIGHT_MODAL.SEARCH_REPORT && !(index === rhpIndex - 1 && isExactMatch)) {
+                    break;
+                }
+                if (!route?.key || (!isExactMatch && (!parentReportID || params?.reportID !== parentReportID))) {
+                    continue;
+                }
+                if (!isExactMatch) {
+                    // A partially loaded multi-expense report can temporarily have only one expense action in Onyx.
+                    displayedReportID ??= isOneTransactionReport(getParentReport(ancestor.report)) ? getDisplayedReportID(reportID, isOffline) : reportID;
+                    if (params?.reportID !== displayedReportID) {
+                        continue;
+                    }
+                }
 
-        if (routeBelow?.key && routeBelowParams?.reportID === ancestor.report.reportID) {
-            Navigation.setParams({reportActionID: ancestor.reportAction.reportActionID}, routeBelow.key, rhpState?.key);
-            Navigation.goBack();
-            return;
+                // The expense and its thread share a screen, but the comment is stored under the thread's report ID.
+                Navigation.setParams(isExactMatch ? {reportActionID} : {reportID, reportActionID}, route.key, rhpState.key);
+                const distance = rhpIndex - index;
+                if (distance === 1) {
+                    Navigation.goBack();
+                } else {
+                    navigationRef.current?.dispatch({...StackActions.pop(distance), target: rhpState.key});
+                }
+                return;
+            }
         }
 
         Navigation.navigate(
