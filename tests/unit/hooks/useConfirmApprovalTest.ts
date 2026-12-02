@@ -80,17 +80,17 @@ describe('useConfirmApproval', () => {
         // When the user approves it
         const startApprovedAnimation = await approveReport(CONST.REPORT.TYPE.EXPENSE);
 
-        // Then the header plays the approved animation, which AnimatedSettlementButton ends
+        // Then the header receives the approval result
         expect(startApprovedAnimation).toHaveBeenCalled();
     });
 
-    it('does not start the approved animation for a bill', async () => {
+    it('starts approval feedback for a bill without a Pay action', async () => {
         // Given a bill waiting on the current user's approval
         // When the user approves it
         const startApprovedAnimation = await approveReport(CONST.REPORT.TYPE.BILL);
 
-        // Then no animation starts, because bills don't show Pay and nothing would end the animation
+        // Then the header receives the result even when there is no next primary action
         expect(jest.mocked(approveMoneyRequest)).toHaveBeenCalled();
-        expect(startApprovedAnimation).not.toHaveBeenCalled();
+        expect(startApprovedAnimation).toHaveBeenCalled();
     });
 });

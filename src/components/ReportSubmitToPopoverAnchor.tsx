@@ -72,7 +72,7 @@ function useOpenSearchReportSubmitToPopover() {
 
 type ReportSubmitToPopoverRootProps = {
     reportID: string | undefined;
-    onSubmitSuccess?: () => void;
+    onSubmitSuccess?: (validationID?: string) => void;
     children: React.ReactNode;
     anchorAlignment?: AnchorAlignment;
 };

@@ -76,7 +76,7 @@ type ApproveMoneyRequestFunctionParams = {
     userBillingGracePeriodEnds: OnyxCollection<OnyxTypes.BillingGraceEndPeriod>;
     amountOwed: OnyxEntry<number>;
     full?: boolean;
-    onApproved?: () => void;
+    onApproved?: (validationID?: string) => void;
     ownerBillingGracePeriodEnd: OnyxEntry<number>;
     delegateEmail: string | undefined;
     delegateAccountID: number | undefined;
@@ -101,7 +101,7 @@ type SubmitReportFunctionParams = {
     isASAPSubmitBetaEnabled: boolean;
     userBillingGracePeriodEnds: OnyxCollection<OnyxTypes.BillingGraceEndPeriod>;
     amountOwed: OnyxEntry<number>;
-    onSubmitted?: () => void;
+    onSubmitted?: (validationID?: string) => void;
     ownerBillingGracePeriodEnd: OnyxEntry<number>;
     delegateEmail: string | undefined;
     delegateAccountID: number | undefined;
@@ -134,6 +134,17 @@ function getReportOriginalCreationTimestamp(expenseReport?: OnyxEntry<OnyxTypes.
     const createdAction = Object.values(expenseReportActions ?? {}).find((action) => isCreatedAction(action));
 
     return createdAction?.created ?? expenseReport.created;
+}
+
+// Permission failures skip failureData. Record completion even when that happens so the header can stop waiting.
+function getValidationFinallyData(reportID: string, actionID: string, action: 'approve' | 'submit'): Array<OnyxUpdate<typeof ONYXKEYS.COLLECTION.REPORT_METADATA>> {
+    return [
+        {
+            onyxMethod: Onyx.METHOD.MERGE,
+            key: `${ONYXKEYS.COLLECTION.REPORT_METADATA}${reportID}`,
+            value: {lastExpenseValidation: {completedID: actionID}, ...(action === 'approve' ? {pendingExpenseAction: null} : {})},
+        },
+    ];
 }
 
 function approveMoneyRequest(params: ApproveMoneyRequestFunctionParams) {
@@ -337,6 +348,7 @@ function approveMoneyRequest(params: ApproveMoneyRequestFunctionParams) {
             key: `${ONYXKEYS.COLLECTION.REPORT_METADATA}${expenseReport.reportID}`,
             value: {
                 pendingExpenseAction: null,
+                lastExpenseValidation: {completedID: optimisticApprovedReportAction.reportActionID, successfulID: optimisticApprovedReportAction.reportActionID},
             },
         });
     }
@@ -406,6 +418,7 @@ function approveMoneyRequest(params: ApproveMoneyRequestFunctionParams) {
             key: `${ONYXKEYS.COLLECTION.REPORT_METADATA}${expenseReport.reportID}`,
             value: {
                 pendingExpenseAction: null,
+                lastExpenseValidation: {completedID: optimisticApprovedReportAction.reportActionID},
             },
         });
     }
@@ -517,11 +530,23 @@ function approveMoneyRequest(params: ApproveMoneyRequestFunctionParams) {
         optimisticCreatedReportForUnapprovedTransactionsActionID,
     };
 
-    onApproved?.();
+    onApproved?.(isDEWPolicy ? optimisticApprovedReportAction.reportActionID : undefined);
     if (shouldPlaySuccessSound) {
         playSound(SOUNDS.SUCCESS);
     }
-    API.write(WRITE_COMMANDS.APPROVE_MONEY_REQUEST, parameters, mergeAdditionalPayOnyxData({optimisticData, successData, failureData}, additionalOnyxData));
+    API.write(
+        WRITE_COMMANDS.APPROVE_MONEY_REQUEST,
+        parameters,
+        mergeAdditionalPayOnyxData(
+            {
+                optimisticData,
+                successData,
+                failureData,
+                finallyData: isDEWPolicy ? getValidationFinallyData(expenseReport.reportID, optimisticApprovedReportAction.reportActionID, 'approve') : undefined,
+            },
+            additionalOnyxData,
+        ),
+    );
     return optimisticHoldReportID;
 }
 
@@ -1231,6 +1256,7 @@ function submitReport({
             key: `${ONYXKEYS.COLLECTION.REPORT_METADATA}${expenseReport.reportID}`,
             value: {
                 pendingExpenseAction: null,
+                lastExpenseValidation: {completedID: optimisticSubmittedReportAction.reportActionID, successfulID: optimisticSubmittedReportAction.reportActionID},
             },
         });
     }
@@ -1291,6 +1317,7 @@ function submitReport({
             key: `${ONYXKEYS.COLLECTION.REPORT_METADATA}${expenseReport.reportID}`,
             value: {
                 pendingExpenseAction: CONST.EXPENSE_PENDING_ACTION.SUBMIT_FAILED,
+                lastExpenseValidation: {completedID: optimisticSubmittedReportAction.reportActionID},
             },
         });
     }
@@ -1374,8 +1401,9 @@ function submitReport({
         ...(shouldResolveAcknowledgedViolations ? {shouldResolveAcknowledgedViolations} : {}),
     };
 
-    onSubmitted?.();
+    onSubmitted?.(isDEWPolicy ? optimisticSubmittedReportAction.reportActionID : undefined);
     API.write(WRITE_COMMANDS.SUBMIT_REPORT, parameters, {
+        finallyData: isDEWPolicy ? getValidationFinallyData(expenseReport.reportID, optimisticSubmittedReportAction.reportActionID, 'submit') : undefined,
         optimisticData,
         successData,
         failureData,

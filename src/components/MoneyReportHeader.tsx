@@ -54,7 +54,10 @@ type MoneyReportHeaderProps = {
 function MoneyReportHeader({reportID, shouldDisplayBackButton = false, onBackButtonPress}: MoneyReportHeaderProps) {
     return (
         <MoneyReportHeaderModals reportID={reportID}>
-            <PaymentAnimationsProvider>
+            <PaymentAnimationsProvider
+                key={reportID}
+                reportID={reportID}
+            >
                 <MoneyReportHeaderContent
                     reportID={reportID}
                     shouldDisplayBackButton={shouldDisplayBackButton}

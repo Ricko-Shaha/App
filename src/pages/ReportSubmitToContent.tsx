@@ -62,7 +62,7 @@ type ReportSubmitToContentProps = {
     isLoadingReportData: OnyxEntry<boolean>;
     onDismiss: () => void;
     /** Called after submit API path invokes success (e.g. primary-action payment animation). */
-    onSubmitSuccess?: () => void;
+    onSubmitSuccess?: (validationID?: string) => void;
     /** When false, skips closing the RHP stack after submit (e.g. submit-to popover on report screen). */
     shouldDismissRHPAfterSubmit?: boolean;
     /** When set (e.g. Search row submit), called with the selected submit-to email instead of `submitReport`. */
@@ -317,7 +317,7 @@ function ReportSubmitToContent({
             managerEmail: trimmed,
             managerAccountID: resolvedManagerAccountID,
             isTrackIntentUser,
-            onSubmitted: () => {
+            onSubmitted: (validationID) => {
                 if (currentSearchQueryJSON && !isOffline) {
                     search({
                         searchKey: currentSearchKey,
@@ -327,7 +327,7 @@ function ReportSubmitToContent({
                         isLoading: !!currentSearchResults?.search?.isLoading,
                     });
                 }
-                onSubmitSuccess?.();
+                onSubmitSuccess?.(validationID);
                 onDismiss();
                 if (shouldDismissRHPAfterSubmit) {
                     Navigation.dismissToPreviousRHP();

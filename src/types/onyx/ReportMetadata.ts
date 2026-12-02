@@ -28,6 +28,9 @@ type ReportMetadata = {
     /** Pending expense action for DEW policies (e.g., SUBMIT or APPROVE in progress) */
     pendingExpenseAction?: ValueOf<typeof CONST.EXPENSE_PENDING_ACTION>;
 
+    /** Most recent server validation result for an expense action on a dynamic external workflow. */
+    lastExpenseValidation?: {completedID: string; successfulID?: string};
+
     /** Highlight flags for transactions just added to this report, keyed `${transactionID}:${flaggedAt}`. */
     pendingNewTransactionIDs?: Record<string, true | null>;
 };

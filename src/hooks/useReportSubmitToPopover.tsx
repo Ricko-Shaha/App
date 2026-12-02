@@ -44,7 +44,7 @@ const DEFAULT_ANCHOR_ALIGNMENT = {
 };
 
 type ReportSubmitToPopoverOpenOptions = {
-    onSubmitSuccess?: () => void;
+    onSubmitSuccess?: (validationID?: string) => void;
     /** When provided, called with the selected submit-to email instead of `submitReport`. */
     onSubmitWithManagerEmail?: (managerEmail: string, managerAccountID?: number, shouldResolveAcknowledgedViolations?: boolean) => void;
     /**
@@ -56,7 +56,7 @@ type ReportSubmitToPopoverOpenOptions = {
 
 type UseReportSubmitToPopoverParams = {
     reportID: string | undefined;
-    onSubmitSuccess?: () => void;
+    onSubmitSuccess?: (validationID?: string) => void;
     anchorAlignment?: AnchorAlignment;
     /** When provided, resolves the anchor at open time (used by the shared Search host). */
     getAnchorRef?: () => RefObject<ComponentRef<typeof View> | null> | null;
@@ -84,7 +84,7 @@ function useReportSubmitToPopover({reportID, onSubmitSuccess, anchorAlignment = 
         submitToPopoverContentHeight = Math.min(popoverDimensions.height, contentHeightLandscapeMode);
     }
     const anchorRef = useRef<ComponentRef<typeof View>>(null);
-    const oneShotOnSubmitSuccessRef = useRef<(() => void) | undefined>(undefined);
+    const oneShotOnSubmitSuccessRef = useRef<ReportSubmitToPopoverOpenOptions['onSubmitSuccess']>(undefined);
     const onSubmitWithManagerEmailRef = useRef<ReportSubmitToPopoverOpenOptions['onSubmitWithManagerEmail']>(undefined);
     const [shouldResolveViolationsOnOpen, setShouldResolveViolationsOnOpen] = useState<boolean | undefined>(undefined);
     const canSubmitRef = useRef(true);
@@ -159,7 +159,7 @@ function useReportSubmitToPopover({reportID, onSubmitSuccess, anchorAlignment = 
         clearDismissGuard();
     };
 
-    const handleCombinedSubmitSuccess = () => {
+    const handleCombinedSubmitSuccess = (validationID?: string) => {
         if (!canSubmitRef.current) {
             return;
         }
@@ -167,8 +167,8 @@ function useReportSubmitToPopover({reportID, onSubmitSuccess, anchorAlignment = 
         oneShotOnSubmitSuccessRef.current = undefined;
         onSubmitWithManagerEmailRef.current = undefined;
         setIsSearchSubmitFlow(false);
-        oneShot?.();
-        onSubmitSuccess?.();
+        oneShot?.(validationID);
+        onSubmitSuccess?.(validationID);
     };
 
     const handleSearchSubmitWithManagerEmail = (managerEmail: string, managerAccountID?: number, shouldResolveAcknowledgedViolations?: boolean) => {

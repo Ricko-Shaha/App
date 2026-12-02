@@ -116,7 +116,7 @@ describe('useLifecycleActions approval confirmation', () => {
             // Then cancellation preserves selection, while confirmation retains each caller's animation and cleanup behavior
             const isConfirmed = action === ModalActions.CONFIRM;
             expect(mockedApproveMoneyRequest).toHaveBeenCalledTimes(isConfirmed ? 1 : 0);
-            expect(startApprovedAnimation).toHaveBeenCalledTimes(isConfirmed && !skipAnimation ? 1 : 0);
+            expect(startApprovedAnimation).not.toHaveBeenCalled();
             expect(mockClearSelectedTransactions).toHaveBeenCalledTimes(isConfirmed && skipAnimation ? 1 : 0);
             expect(onCleanup).toHaveBeenCalledTimes(isConfirmed && skipAnimation ? 1 : 0);
             expect(startAnimation).not.toHaveBeenCalled();
@@ -129,7 +129,7 @@ describe('useLifecycleActions approval confirmation', () => {
                 expect(mockClearSelectedTransactions).toHaveBeenCalledWith(true);
             }
             act(() => mockedApproveMoneyRequest.mock.calls.at(0)?.at(0)?.onApproved?.());
-            expect(startApprovedAnimation).toHaveBeenCalledTimes(skipAnimation ? 0 : 2);
+            expect(startApprovedAnimation).toHaveBeenCalledTimes(skipAnimation ? 0 : 1);
             expect(mockClearSelectedTransactions).toHaveBeenCalledTimes(skipAnimation ? 1 : 0);
             expect(onCleanup).toHaveBeenCalledTimes(skipAnimation ? 1 : 0);
         });

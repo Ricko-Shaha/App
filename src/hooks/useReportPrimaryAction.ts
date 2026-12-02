@@ -1,5 +1,4 @@
 import {useMoneyReportTransactionThread} from '@components/MoneyReportTransactionThreadContext';
-import {usePaymentAnimationsContext} from '@components/PaymentAnimationsContext';
 
 import getNonEmptyStringOnyxID from '@libs/getNonEmptyStringOnyxID';
 import {isGroupPolicy} from '@libs/PolicyUtils';
@@ -22,7 +21,6 @@ import useReportIsArchived from './useReportIsArchived';
 import useTransactionsAndViolationsForReport from './useTransactionsAndViolationsForReport';
 
 function useReportPrimaryAction(reportID: string | undefined): ValueOf<typeof CONST.REPORT.PRIMARY_ACTIONS> | '' {
-    const {isPaidAnimationRunning, isApprovedAnimationRunning, isSubmittingAnimationRunning} = usePaymentAnimationsContext();
     const {login: currentUserLogin, accountID} = useCurrentUserPersonalDetails();
     const {isOffline} = useNetwork();
 
@@ -45,13 +43,6 @@ function useReportPrimaryAction(reportID: string | undefined): ValueOf<typeof CO
 
     if (isExpenseReportUtils(moneyRequestReport) && !isGroupPolicy(policy)) {
         return '';
-    }
-
-    if (isPaidAnimationRunning || isApprovedAnimationRunning) {
-        return CONST.REPORT.PRIMARY_ACTIONS.PAY;
-    }
-    if (isSubmittingAnimationRunning) {
-        return CONST.REPORT.PRIMARY_ACTIONS.SUBMIT;
     }
 
     // While offline, keep pending-delete transactions so a queued-for-delete expense still counts as a real transaction until the delete syncs.

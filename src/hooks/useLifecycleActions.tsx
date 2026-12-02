@@ -7,7 +7,6 @@ import {useOpenReportSubmitToPopover} from '@components/ReportSubmitToPopoverAnc
 import {useSearchQueryContext, useSearchResultsContext, useSearchSelectionActions, useSearchSelectionContext} from '@components/Search/SearchContext';
 import Text from '@components/Text';
 
-import {isBillReport} from '@libs/BillUtils';
 import getNonEmptyStringOnyxID from '@libs/getNonEmptyStringOnyxID';
 import {getValidConnectedIntegration, isSubmitPolicy} from '@libs/PolicyUtils';
 import {getFilteredReportActionsForReportView} from '@libs/ReportActionsUtils';
@@ -64,9 +63,9 @@ import useTransactionsAndViolationsForReport from './useTransactionsAndViolation
 
 type UseLifecycleActionsParams = {
     reportID: string | undefined;
-    startApprovedAnimation: () => void;
+    startApprovedAnimation: (validationID?: string) => void;
     startAnimation: () => void;
-    startSubmittingAnimation: () => void;
+    startSubmittingAnimation: (validationID?: string, markedAsDone?: boolean) => void;
     onHoldMenuOpen: (requestType: ActionHandledType, onConfirm?: () => void, paymentType?: PaymentMethodType) => void;
     onCleanup?: () => void;
 };
@@ -214,12 +213,7 @@ function useLifecycleActions({reportID, startApprovedAnimation, startAnimation, 
             showLockedAccountModal();
             return;
         }
-        // Bills don't show Pay, so nothing would end the approved animation on a bill.
-        const shouldAnimateApproval = !skipAnimation && !isBillReport(moneyRequestReport);
         confirmApproveReportViolations(() => {
-            if (shouldAnimateApproval && !isSubmitPolicy(policy)) {
-                startApprovedAnimation();
-            }
             approveMoneyRequest({
                 personalDetailsByLogins: getPersonalDetailsByLogin(),
                 getCurrencyDecimals,
@@ -235,12 +229,7 @@ function useLifecycleActions({reportID, startApprovedAnimation, startAnimation, 
                 ownerBillingGracePeriodEnd,
                 ownerLogin: submitterLogin,
                 amountOwed,
-                onApproved: () => {
-                    if (!shouldAnimateApproval) {
-                        return;
-                    }
-                    startApprovedAnimation();
-                },
+                onApproved: skipAnimation ? undefined : startApprovedAnimation,
                 delegateEmail,
                 delegateAccountID,
                 isTrackIntentUser,
@@ -317,12 +306,12 @@ function useLifecycleActions({reportID, startApprovedAnimation, startAnimation, 
             confirmSubmitReportViolations((shouldResolveAcknowledgedViolations) => {
                 openReportSubmitToPopover({
                     shouldResolveAcknowledgedViolations,
-                    onSubmitSuccess: () => {
+                    onSubmitSuccess: (validationID) => {
                         if (skipAnimation) {
                             clearSelectedTransactions(true);
                             return;
                         }
-                        startSubmittingAnimation();
+                        startSubmittingAnimation(validationID, shouldShowMarkAsDoneCopy);
                     },
                 });
             });
@@ -342,11 +331,11 @@ function useLifecycleActions({reportID, startApprovedAnimation, startAnimation, 
                 userBillingGracePeriodEnds,
                 amountOwed,
                 shouldResolveAcknowledgedViolations,
-                onSubmitted: () => {
+                onSubmitted: (validationID) => {
                     if (skipAnimation) {
                         return;
                     }
-                    startSubmittingAnimation();
+                    startSubmittingAnimation(validationID, shouldShowMarkAsDoneCopy);
                 },
                 ownerBillingGracePeriodEnd,
                 delegateEmail,

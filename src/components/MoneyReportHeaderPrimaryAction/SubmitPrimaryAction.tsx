@@ -1,4 +1,4 @@
-import AnimatedSubmitButton from '@components/AnimatedSubmitButton';
+import Button from '@components/Button';
 import ButtonWithDropdownMenu from '@components/ButtonWithDropdownMenu';
 import type {DropdownOption} from '@components/ButtonWithDropdownMenu/types';
 import {ModalActions} from '@components/Modal/Global/ModalContext';
@@ -27,7 +27,7 @@ import useTransactionsAndViolationsForReport from '@hooks/useTransactionsAndViol
 
 import {search} from '@libs/actions/Search';
 import getNonEmptyStringOnyxID from '@libs/getNonEmptyStringOnyxID';
-import {hasDynamicExternalWorkflow, isSubmitPolicy} from '@libs/PolicyUtils';
+import {isSubmitPolicy} from '@libs/PolicyUtils';
 import {isSubmitViaPDFAction} from '@libs/ReportPrimaryActionUtils';
 import {
     hasViolations as hasViolationsReportUtils,
@@ -64,12 +64,9 @@ type SubmitPrimaryActionProps = {
 type SubmissionMethod = ValueOf<typeof CONST.REPORT.SUBMISSION_METHOD>;
 
 function SubmitPrimaryAction({reportID, isDisabled}: SubmitPrimaryActionProps) {
-    const {startSubmittingAnimation} = usePaymentAnimationsContext();
-
     return (
         <ReportSubmitToPopoverAnchor
             reportID={reportID}
-            onSubmitSuccess={startSubmittingAnimation}
             anchorAlignment={ANCHOR_ALIGNMENT}
         >
             <SubmitPrimaryActionContent
@@ -81,7 +78,7 @@ function SubmitPrimaryAction({reportID, isDisabled}: SubmitPrimaryActionProps) {
 }
 
 function SubmitPrimaryActionContent({reportID, isDisabled}: SubmitPrimaryActionProps) {
-    const {isSubmittingAnimationRunning, stopAnimation, startSubmittingAnimation} = usePaymentAnimationsContext();
+    const {stopAnimation, startSubmittingAnimation} = usePaymentAnimationsContext();
     const {translate} = useLocalize();
     const {getCurrencyDecimals} = useCurrencyListActions();
     const {isOffline} = useNetwork();
@@ -114,7 +111,6 @@ function SubmitPrimaryActionContent({reportID, isDisabled}: SubmitPrimaryActionP
     const {transactions: reportTransactions, violations} = useTransactionsAndViolationsForReport(moneyRequestReport?.reportID);
     const transactions = Object.values(reportTransactions);
     const hasViolations = hasViolationsReportUtils(moneyRequestReport?.reportID, allTransactionViolations, accountID, email ?? '');
-    const isDEWSubmission = hasDynamicExternalWorkflow(policy);
     const shouldShowMarkAsDoneCopy = shouldShowMarkAsDone({
         policy,
         report: moneyRequestReport,
@@ -176,7 +172,7 @@ function SubmitPrimaryActionContent({reportID, isDisabled}: SubmitPrimaryActionP
         if (!shouldExportToPDF && isSubmitPolicy(policy) && reportID) {
             confirmSubmitReportViolations(
                 (shouldResolveAcknowledgedViolations) => {
-                    openReportSubmitToPopover({shouldResolveAcknowledgedViolations});
+                    openReportSubmitToPopover({shouldResolveAcknowledgedViolations, onSubmitSuccess: (validationID) => startSubmittingAnimation(validationID, shouldShowMarkAsDoneCopy)});
                 },
                 {shouldDeferForPopoverDismiss},
             );
@@ -200,8 +196,8 @@ function SubmitPrimaryActionContent({reportID, isDisabled}: SubmitPrimaryActionP
                     shouldResolveAcknowledgedViolations,
                     // Open the PDF download modal only once submitReport commits to running (it fires onSubmitted after its
                     // billing-restriction guard), so a restricted account that bails out early doesn't leave the modal stuck.
-                    onSubmitted: () => {
-                        startSubmittingAnimation();
+                    onSubmitted: (validationID) => {
+                        startSubmittingAnimation(validationID, shouldShowMarkAsDoneCopy);
                         if (shouldExportToPDF) {
                             // If the user cancels while the PDF is still generating, discard the submission (retract it back
                             // to draft) so they can resubmit — matching the pre-submit-via-PDF behavior.
@@ -253,9 +249,7 @@ function SubmitPrimaryActionContent({reportID, isDisabled}: SubmitPrimaryActionP
         );
     };
 
-    // While the submit animation is running, fall through to AnimatedSubmitButton so it can play the animation and call
-    // stopAnimation; the dropdown has no animation lifecycle and would otherwise leave the header stuck on Submit.
-    if (canSubmitViaPDF && !isSubmittingAnimationRunning) {
+    if (canSubmitViaPDF) {
         const submitOptions: Array<DropdownOption<SubmissionMethod>> = [
             {
                 value: CONST.REPORT.SUBMISSION_METHOD.SUBMIT,
@@ -298,18 +292,14 @@ function SubmitPrimaryActionContent({reportID, isDisabled}: SubmitPrimaryActionP
     }
 
     return (
-        <AnimatedSubmitButton
+        <Button
             sentryLabel={CONST.SENTRY_LABEL.REPORT.MONEY_REPORT_HEADER_PRIMARY_ACTION.SUBMIT}
             variant={CONST.BUTTON_VARIANT.SUCCESS}
-            text={shouldShowMarkAsDoneCopy ? translate('common.markAsDone') : translate('common.submit')}
-            shouldShowMarkAsDoneCopy={shouldShowMarkAsDoneCopy}
             onPress={() => handleSubmit()}
-            isSubmittingAnimationRunning={isSubmittingAnimationRunning}
-            onAnimationFinish={stopAnimation}
             isDisabled={shouldBlockSubmit || isDisabled}
-            isDEWSubmission={isDEWSubmission}
-            reportID={reportID}
-        />
+        >
+            <Button.Text>{shouldShowMarkAsDoneCopy ? translate('common.markAsDone') : translate('common.submit')}</Button.Text>
+        </Button>
     );
 }
 
